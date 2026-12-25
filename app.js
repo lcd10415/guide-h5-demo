@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = "nuotour-guide-h5-demo-v1";
+  const STORAGE_KEY = "nuotour-guide-h5-demo-v2";
 
   const PRICE_RULES = {
     cityHours: 10,
@@ -19,12 +19,7 @@
     },
   };
 
-  const BANK = {
-    name: "合美（青岛）国际旅行社有限公司绵阳分社",
-    account: "808500021443",
-    bank: "中国银行绵阳科学城支行",
-    cnaps: "104659011125",
-  };
+  // 付费对象为司导：展示司导收款银行卡（入驻时填写），不展示具体公司主体名
 
   const seed = () => ({
     mode: "driver",
@@ -37,6 +32,7 @@
       city: "雅典",
       faceCaptured: false,
       docs: { id: false, license: false, permit: false },
+      bank: { holder: "", cardNo: "", bankName: "" },
       kycStatus: "none", // none | pending | approved | rejected
       rejectReason: "",
       tab: "orders",
@@ -57,6 +53,7 @@
         city: "雅典",
         face: true,
         docs: { id: true, license: true, permit: true },
+        bank: { holder: "陈司导", cardNo: "6222 **** **** 1234", bankName: "中国银行（海外）" },
         kycStatus: "approved",
         rejectReason: "",
         vehicle: "七座商务",
@@ -68,6 +65,7 @@
         city: "罗马",
         face: true,
         docs: { id: true, license: true, permit: false },
+        bank: { holder: "林司导", cardNo: "6228 **** **** 5678", bankName: "工商银行" },
         kycStatus: "pending",
         rejectReason: "",
         vehicle: "商务车",
@@ -79,6 +77,7 @@
         city: "巴黎",
         face: true,
         docs: { id: true, license: true, permit: true },
+        bank: { holder: "赵司导", cardNo: "", bankName: "" },
         kycStatus: "rejected",
         rejectReason: "运营资格证件模糊，请重拍后提交",
         vehicle: "九座商务",
@@ -234,11 +233,13 @@
       state.driver.city = exist.city;
       state.driver.faceCaptured = !!exist.face;
       state.driver.docs = { ...(exist.docs || {}) };
+      state.driver.bank = { ...(exist.bank || { holder: "", cardNo: "", bankName: "" }) };
       state.driver.kycStatus = exist.kycStatus;
       state.driver.rejectReason = exist.rejectReason || "";
       state.driver.view = exist.kycStatus === "approved" ? "home" : "onboard";
     } else {
       state.driver.kycStatus = "none";
+      state.driver.bank = state.driver.bank || { holder: "", cardNo: "", bankName: "" };
       state.driver.view = "onboard";
     }
     state.driver.tab = "orders";
@@ -291,11 +292,25 @@
         city: state.driver.city,
         face: state.driver.faceCaptured,
         docs: state.driver.docs,
+        bank: state.driver.bank || { holder: "", cardNo: "", bankName: "" },
         kycStatus: state.driver.kycStatus,
         rejectReason: state.driver.rejectReason,
         vehicle: "商务车",
       }
     );
+  }
+
+  function guidePayeeBox(guide) {
+    const b = guide?.bank || {};
+    if (!b.cardNo && !b.holder) {
+      return `<div class="bank-box"><div class="t">付给司导</div>该司导尚未完善收款银行卡，请先在入驻认证中填写。</div>`;
+    }
+    return `<div class="bank-box">
+      <div class="t">付给司导 · 收款银行卡</div>
+      户名：${escapeHtml(b.holder || guide?.name || "—")}<br/>
+      卡号：${escapeHtml(b.cardNo || "—")}<br/>
+      开户行：${escapeHtml(b.bankName || "—")}
+    </div>`;
   }
 
   function syncSelfGuide() {
@@ -310,6 +325,7 @@
         city: state.driver.city || "海外",
         face: state.driver.faceCaptured,
         docs: { ...state.driver.docs },
+        bank: { ...(state.driver.bank || {}) },
         kycStatus: state.driver.kycStatus,
         rejectReason: state.driver.rejectReason,
         vehicle: "商务车",
@@ -320,6 +336,7 @@
       g.city = state.driver.city || g.city;
       g.face = state.driver.faceCaptured;
       g.docs = { ...state.driver.docs };
+      g.bank = { ...(state.driver.bank || {}) };
       g.kycStatus = state.driver.kycStatus;
       g.rejectReason = state.driver.rejectReason;
     }
@@ -394,16 +411,10 @@
             <tbody>${rows || `<tr><td colspan="3" class="empty">暂无行程</td></tr>`}</tbody>
           </table>
           <div class="total-line">
-            <span>综合报价</span>
+            <span>付给司导（综合报价）</span>
             <span class="amount">¥${order.amount.toLocaleString("zh-CN")}</span>
           </div>
-          <div class="bank-box">
-            <div class="t">收款账户（线下转账）</div>
-            户名：${BANK.name}<br/>
-            账号：${BANK.account}<br/>
-            开户行：${BANK.bank}<br/>
-            联行号：${BANK.cnaps}
-          </div>
+          ${guidePayeeBox(guide)}
           ${policies}
         </div>
       </div>`;
@@ -481,11 +492,12 @@
 
   function renderOnboard() {
     const d = state.driver;
+    if (!d.bank) d.bank = { holder: "", cardNo: "", bankName: "" };
     const docsOk = d.faceCaptured && d.docs.id && d.docs.license && d.docs.permit;
     return `
       <div class="app-header">
         <h1>入驻认证</h1>
-        <p>头像采集 + 证件上传，后台人工审核</p>
+        <p>头像 + 证件 + 收款银行卡，后台人工审核</p>
       </div>
       <div class="screen-body">
         <div class="steps">
@@ -513,12 +525,20 @@
             ${uploadTile("permit", "运营资格", d.docs.permit)}
           </div>
         </div>
+        <div class="card">
+          <h3>收款银行卡（付给司导）</h3>
+          <p class="sub" style="margin-bottom:10px">结款将打入此卡，认证时一并提交审核</p>
+          <div class="field"><label>持卡人姓名</label><input id="obBankHolder" value="${escapeAttr(d.bank.holder)}" placeholder="与证件姓名一致" /></div>
+          <div class="field"><label>银行卡号</label><input id="obBankNo" value="${escapeAttr(d.bank.cardNo)}" placeholder="收款卡号" /></div>
+          <div class="field"><label>开户行</label><input id="obBankName" value="${escapeAttr(d.bank.bankName)}" placeholder="如 中国银行××分行" /></div>
+        </div>
         ${
           d.kycStatus === "rejected"
             ? `<div class="card" style="border-color:#f0c2bc;background:#fff8f7"><h3>审核驳回</h3><p class="sub">${escapeHtml(d.rejectReason || "请补充材料后重新提交")}</p></div>`
             : ""
         }
-        <button class="btn btn-primary btn-block" id="submitKyc" ${docsOk && d.name ? "" : "disabled"}>提交后台审核</button>
+        <button class="btn btn-primary btn-block" id="submitKyc" ${docsOk ? "" : "disabled"}>提交后台审核</button>
+        <p class="sub" style="margin-top:8px;text-align:center">${docsOk ? "请确认姓名与银行卡已填写完整" : "请先完成人脸采集与三类证件上传"}</p>
         <button class="btn btn-ghost btn-block" id="backHome" style="margin-top:8px">返回首页</button>
       </div>`;
   }
@@ -599,7 +619,9 @@
             <div><span>身份证</span><span>${me?.docs?.id || state.driver.docs.id ? "已上传" : "未上传"}</span></div>
             <div><span>驾照</span><span>${me?.docs?.license || state.driver.docs.license ? "已上传" : "未上传"}</span></div>
             <div><span>运营资格</span><span>${me?.docs?.permit || state.driver.docs.permit ? "已上传" : "未上传"}</span></div>
+            <div><span>收款银行卡</span><span>${me?.bank?.cardNo || state.driver.bank?.cardNo ? "已填写" : "未填写"}</span></div>
           </div>
+          ${guidePayeeBox(me || { name: state.driver.name, bank: state.driver.bank })}
           <button class="btn btn-secondary btn-block" id="goOnboard" style="margin-top:12px">完善 / 重新提交认证</button>
         </div>
         <button class="btn btn-ghost btn-block" id="logout">退出登录</button>
@@ -629,7 +651,7 @@
       : `<div class="empty">暂无已完成订单的结算</div>`;
 
     return `
-      <div class="app-header"><h1>结算 / 水单</h1><p>线下转账后上传凭证</p></div>
+      <div class="app-header"><h1>结算 / 水单</h1><p>平台付给司导 · 到账后上传水单</p></div>
       <div class="screen-body">${list}</div>
       ${tabbar("settle")}`;
   }
@@ -698,18 +720,15 @@
     const order = state.orders.find((o) => o.id === state.driver.activeOrderId);
     if (!order) return renderDriverHome();
     return `
-      <div class="app-header"><h1>上传水单</h1><p>线下转账凭证</p></div>
+      <div class="app-header"><h1>上传水单</h1><p>确认收到付给司导的款项</p></div>
       <div class="screen-body">
         <div class="card">
           <h3>${escapeHtml(order.title)}</h3>
-          <p class="sub">应付 / 应收展示金额</p>
+          <p class="sub">本单应付给司导金额</p>
           <div class="amount">¥${order.amount.toLocaleString("zh-CN")}</div>
           <div style="margin-top:8px">${badge("settle_" + order.settleStatus)}</div>
         </div>
-        <div class="bank-box">
-          <div class="t">转账账户</div>
-          户名：${BANK.name}<br/>账号：${BANK.account}<br/>开户行：${BANK.bank}
-        </div>
+        ${guidePayeeBox(guideById(order.guideId))}
         <div class="card" style="margin-top:12px">
           <div class="upload-tile ${order.slipUploaded ? "done" : ""}" id="slipTile" style="min-height:120px">
             <div class="big">${order.slipUploaded ? "✓" : "📷"}</div>
@@ -786,7 +805,13 @@
     if (t.id === "submitKyc") {
       state.driver.name = val("obName");
       state.driver.city = val("obCity");
+      state.driver.bank = {
+        holder: val("obBankHolder") || state.driver.name,
+        cardNo: val("obBankNo"),
+        bankName: val("obBankName"),
+      };
       if (!state.driver.name) return toast("请填写姓名");
+      if (!state.driver.bank.cardNo || !state.driver.bank.bankName) return toast("请填写收款银行卡");
       state.driver.kycStatus = "pending";
       state.driver.rejectReason = "";
       syncSelfGuide();
@@ -934,9 +959,9 @@
             list.length
               ? list
                   .map((g) => {
-                    const docs = `${g.face ? "人脸 " : ""}${g.docs.id ? "身份证 " : ""}${g.docs.license ? "驾照 " : ""}${g.docs.permit ? "运营资格" : ""}`.trim() || "缺失";
+                    const docs = `${g.face ? "人脸 " : ""}${g.docs.id ? "身份证 " : ""}${g.docs.license ? "驾照 " : ""}${g.docs.permit ? "运营资格 " : ""}${g.bank?.cardNo ? "银行卡" : ""}`.trim() || "缺失";
                     return `<tr>
-                      <td><b>${escapeHtml(g.name)}</b><br/><span style="color:var(--muted)">${g.phone}</span></td>
+                      <td><b>${escapeHtml(g.name)}</b><br/><span style="color:var(--muted)">${g.phone}</span>${g.bank?.cardNo ? `<br/><span style="color:var(--muted);font-size:11px">收款卡 ${escapeHtml(g.bank.cardNo)}</span>` : ""}</td>
                       <td>${escapeHtml(g.city)}</td>
                       <td>${docs}</td>
                       <td>${badge(g.kycStatus)}${g.rejectReason ? `<div style="color:var(--danger);font-size:11px;margin-top:4px">${escapeHtml(g.rejectReason)}</div>` : ""}</td>
@@ -1051,22 +1076,25 @@
     const list = state.orders.filter((o) => o.status === "completed");
     return `
       <table class="table">
-        <thead><tr><th>订单</th><th>司导</th><th>金额</th><th>水单</th><th>结款状态</th><th>操作</th></tr></thead>
+        <p class="sub" style="margin:0 0 12px">结款对象为司导：打款至其入驻时登记的银行卡，司导上传到账水单后后台核对。</p>
+        <table class="table">
+        <thead><tr><th>订单</th><th>司导收款卡</th><th>付给司导</th><th>水单</th><th>结款状态</th><th>操作</th></tr></thead>
         <tbody>
           ${
             list.length
               ? list
                   .map((o) => {
                     const g = guideById(o.guideId);
+                    const card = g?.bank?.cardNo ? `${escapeHtml(g.name)}<br/><span style="color:var(--muted);font-size:11px">${escapeHtml(g.bank.cardNo)} · ${escapeHtml(g.bank.bankName || "")}</span>` : escapeHtml(g?.name || "—");
                     return `<tr>
                       <td>${escapeHtml(o.title)}</td>
-                      <td>${g ? escapeHtml(g.name) : "—"}</td>
+                      <td>${card}</td>
                       <td>¥${o.amount.toLocaleString("zh-CN")}</td>
                       <td>${o.slipUploaded ? "已上传" : "未上传"}</td>
                       <td>${badge("settle_" + o.settleStatus)}</td>
                       <td class="actions">
                         ${o.settleStatus !== "settled" ? `<button class="btn btn-primary btn-sm" data-settle="${o.id}">标记已结清</button>` : ""}
-                        ${o.settleStatus === "pending" ? `<button class="btn btn-secondary btn-sm" data-mark-paid="${o.id}">标记已打款</button>` : ""}
+                        ${o.settleStatus === "pending" ? `<button class="btn btn-secondary btn-sm" data-mark-paid="${o.id}">标记已打款给司导</button>` : ""}
                       </td>
                     </tr>`;
                   })
@@ -1102,13 +1130,8 @@
         <p class="sub" style="margin-top:10px">长途按日租 × 1.35；接送机按车型固定价。录单时可手工覆盖为客户单据金额（如 7178）。</p>
       </div>
       <div class="card">
-        <h3>收款账户</h3>
-        <div class="bank-box" style="margin:0">
-          户名：${BANK.name}<br/>
-          账号：${BANK.account}<br/>
-          开户行：${BANK.bank}<br/>
-          联行号：${BANK.cnaps}
-        </div>
+        <h3>付费对象说明</h3>
+        <p class="sub" style="margin:0">确认单中的「付给司导」金额，线下打入司导入驻认证时填写的收款银行卡；不在单据中展示公司主体收款账户。</p>
       </div>`;
   }
 
