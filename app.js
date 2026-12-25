@@ -175,6 +175,7 @@
   }
 
   let state = load();
+  let toastTimer = null;
 
   const elDevice = document.getElementById("stageDevice");
   const modeSwitch = document.getElementById("modeSwitch");
@@ -198,12 +199,51 @@
   });
 
   function toast(msg) {
-    state.toast = msg;
+    state.toast = String(msg || "");
     render();
-    setTimeout(() => {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
       state.toast = null;
       render();
-    }, 2000);
+    }, 2200);
+  }
+
+  function val(id) {
+    return (document.getElementById(id)?.value || "").trim();
+  }
+
+  function doDriverLogin(phone, otp) {
+    phone = String(phone || "").trim();
+    otp = String(otp || "").trim();
+    if (!phone) {
+      toast("请填写手机号");
+      return false;
+    }
+    // 演示环境：未填验证码时自动视为通过
+    if (!otp) {
+      const otpInput = document.getElementById("loginOtp");
+      if (otpInput) otpInput.value = "123456";
+      otp = "123456";
+    }
+    state.driver.phone = phone;
+    state.driver.otpSent = true;
+    state.driver.loggedIn = true;
+    const exist = state.guides.find((g) => g.phone === phone);
+    if (exist) {
+      state.driver.name = exist.name;
+      state.driver.city = exist.city;
+      state.driver.faceCaptured = !!exist.face;
+      state.driver.docs = { ...(exist.docs || {}) };
+      state.driver.kycStatus = exist.kycStatus;
+      state.driver.rejectReason = exist.rejectReason || "";
+      state.driver.view = exist.kycStatus === "approved" ? "home" : "onboard";
+    } else {
+      state.driver.kycStatus = "none";
+      state.driver.view = "onboard";
+    }
+    state.driver.tab = "orders";
+    toast(exist ? `欢迎回来，${exist.name}` : "登录成功，请完成入驻认证");
+    return true;
   }
 
   function calcQuote(form) {
@@ -376,9 +416,19 @@
       bindAdmin();
     } else {
       elDevice.innerHTML = renderDriver();
-      bindDriver();
     }
   }
+
+  // 司导端点击统一委托（不随 innerHTML 重绘丢失）
+  elDevice.addEventListener("click", (e) => {
+    if (state.mode !== "driver") return;
+    try {
+      handleDriverClick(e);
+    } catch (err) {
+      console.error(err);
+      toast("操作异常，请重置演示数据后再试");
+    }
+  });
 
   /* ===================== Driver ===================== */
   function renderDriver() {
@@ -419,11 +469,12 @@
             <label>验证码</label>
             <div class="otp-row">
               <input id="loginOtp" type="text" maxlength="6" placeholder="演示任意 6 位" />
-              <button class="btn btn-secondary btn-sm" id="sendOtp">${state.driver.otpSent ? "已发送" : "获取验证码"}</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="sendOtp" data-action="send-otp">${state.driver.otpSent ? "已发送" : "获取验证码"}</button>
             </div>
           </div>
-          <button class="btn btn-primary btn-block" id="doLogin">登录 / 注册</button>
-          <p class="sub" style="margin-top:10px">演示提示：可用已有司导手机号 <b>13800001234</b>（已认证）快速体验接单。</p>
+          <button type="button" class="btn btn-primary btn-block" id="doLogin" data-action="login">登录 / 注册</button>
+          <button type="button" class="btn btn-secondary btn-block" id="quickLogin" data-action="quick-login" style="margin-top:8px">一键体验（已认证司导）</button>
+          <p class="sub" style="margin-top:10px">演示提示：填写手机号后点登录即可（验证码可空）。或点「一键体验」。</p>
         </div>
       </div>`;
   }
@@ -670,157 +721,136 @@
       </div>`;
   }
 
-  function bindDriver() {
-    const $ = (id) => document.getElementById(id);
+  function handleDriverClick(e) {
+    const t = e.target.closest("[data-action], [data-tab], [data-doc], [data-order], [data-open-order], [data-upload-slip], button, .upload-tile");
+    if (!t || !elDevice.contains(t)) return;
 
-    $("#sendOtp")?.addEventListener("click", () => {
-      const phone = ($("#loginPhone")?.value || "").trim();
+    if (t.id === "sendOtp" || t.dataset.action === "send-otp") {
+      const phone = val("loginPhone");
       if (!phone) return toast("请先填写手机号");
       state.driver.phone = phone;
       state.driver.otpSent = true;
-      toast("验证码已发送（演示）");
-      render();
-    });
+      toast("验证码已发送：123456");
+      return;
+    }
 
-    $("#doLogin")?.addEventListener("click", () => {
-      const phone = ($("#loginPhone")?.value || "").trim();
-      const otp = ($("#loginOtp")?.value || "").trim();
-      if (!phone) return toast("请填写手机号");
-      if (!otp) return toast("请填写验证码");
-      state.driver.phone = phone;
-      state.driver.loggedIn = true;
-      const exist = state.guides.find((g) => g.phone === phone);
-      if (exist) {
-        state.driver.name = exist.name;
-        state.driver.city = exist.city;
-        state.driver.faceCaptured = !!exist.face;
-        state.driver.docs = { ...exist.docs };
-        state.driver.kycStatus = exist.kycStatus;
-        state.driver.rejectReason = exist.rejectReason || "";
-      } else {
-        state.driver.kycStatus = "none";
-        state.driver.view = "onboard";
-      }
-      state.driver.tab = "orders";
-      if (exist?.kycStatus === "approved") state.driver.view = "home";
-      toast("登录成功");
-      render();
-    });
+    if (t.id === "doLogin" || t.dataset.action === "login") {
+      doDriverLogin(val("loginPhone"), val("loginOtp"));
+      return;
+    }
 
-    document.querySelectorAll(".tabbar [data-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.driver.tab = btn.dataset.tab;
-        state.driver.view = "home";
-        render();
-      });
-    });
+    if (t.id === "quickLogin" || t.dataset.action === "quick-login") {
+      doDriverLogin("13800001234", "123456");
+      return;
+    }
 
-    $("#goOnboard")?.addEventListener("click", () => {
-      state.driver.view = "onboard";
-      render();
-    });
-    $("#backHome")?.addEventListener("click", () => {
+    if (t.dataset.tab) {
+      state.driver.tab = t.dataset.tab;
       state.driver.view = "home";
       render();
-    });
-    $("#backDetail")?.addEventListener("click", () => {
+      return;
+    }
+
+    if (t.id === "goOnboard") {
+      state.driver.view = "onboard";
+      render();
+      return;
+    }
+    if (t.id === "backHome") {
+      state.driver.view = "home";
+      render();
+      return;
+    }
+    if (t.id === "backDetail") {
       state.driver.view = "orderDetail";
       render();
-    });
-    $("#logout")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "logout") {
       state.driver.loggedIn = false;
       state.driver.view = "home";
       toast("已退出");
-      render();
-    });
-
-    $("#captureFace")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "captureFace") {
       state.driver.faceCaptured = true;
       toast("人脸采集完成");
-      render();
-    });
-
-    document.querySelectorAll("[data-doc]").forEach((tile) => {
-      tile.addEventListener("click", () => {
-        const key = tile.dataset.doc;
-        state.driver.docs[key] = true;
-        toast("已上传" + ({ id: "身份证", license: "驾照", permit: "运营资格" }[key] || ""));
-        render();
-      });
-    });
-
-    $("#submitKyc")?.addEventListener("click", () => {
-      state.driver.name = ($("#obName")?.value || "").trim();
-      state.driver.city = ($("#obCity")?.value || "").trim();
+      return;
+    }
+    if (t.dataset.doc) {
+      if (!state.driver.docs) state.driver.docs = { id: false, license: false, permit: false };
+      state.driver.docs[t.dataset.doc] = true;
+      toast("已上传" + ({ id: "身份证", license: "驾照", permit: "运营资格" }[t.dataset.doc] || ""));
+      return;
+    }
+    if (t.id === "submitKyc") {
+      state.driver.name = val("obName");
+      state.driver.city = val("obCity");
       if (!state.driver.name) return toast("请填写姓名");
       state.driver.kycStatus = "pending";
       state.driver.rejectReason = "";
       syncSelfGuide();
       state.driver.view = "home";
       toast("已提交，等待后台人工审核");
+      return;
+    }
+    if (t.dataset.order) {
+      state.driver.activeOrderId = t.dataset.order;
+      state.driver.view = "orderDetail";
       render();
-    });
-
-    document.querySelectorAll("[data-order]").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.driver.activeOrderId = card.dataset.order;
-        state.driver.view = "orderDetail";
-        render();
-      });
-    });
-    document.querySelectorAll("[data-open-order]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.driver.activeOrderId = btn.dataset.openOrder;
-        state.driver.view = "orderDetail";
-        render();
-      });
-    });
-    document.querySelectorAll("[data-upload-slip]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.driver.activeOrderId = btn.dataset.uploadSlip;
-        state.driver.view = "uploadSlip";
-        render();
-      });
-    });
-
-    $("#viewQuote")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.dataset.openOrder) {
+      state.driver.activeOrderId = t.dataset.openOrder;
+      state.driver.view = "orderDetail";
+      render();
+      return;
+    }
+    if (t.dataset.uploadSlip) {
+      state.driver.activeOrderId = t.dataset.uploadSlip;
+      state.driver.view = "uploadSlip";
+      render();
+      return;
+    }
+    if (t.id === "viewQuote") {
       state.driver.view = "quote";
       render();
-    });
-    $("#acceptOrder")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "acceptOrder") {
       const order = state.orders.find((o) => o.id === state.driver.activeOrderId);
       if (!order) return;
       order.status = "accepted";
       toast("已确认接单");
-      render();
-    });
-    $("#completeOrder")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "completeOrder") {
       const order = state.orders.find((o) => o.id === state.driver.activeOrderId);
       if (!order) return;
       order.status = "completed";
       order.settleStatus = "pending";
       toast("行程已确认完成");
-      render();
-    });
-    $("#goSlip")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "goSlip") {
       state.driver.view = "uploadSlip";
       render();
-    });
-    $("#slipTile")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "slipTile") {
       const order = state.orders.find((o) => o.id === state.driver.activeOrderId);
       if (!order) return;
       order.slipUploaded = true;
       toast("水单照片已选择");
-      render();
-    });
-    $("#submitSlip")?.addEventListener("click", () => {
+      return;
+    }
+    if (t.id === "submitSlip") {
       const order = state.orders.find((o) => o.id === state.driver.activeOrderId);
       if (!order?.slipUploaded) return toast("请先上传水单");
       order.settleStatus = "paid_waiting";
       toast("水单已提交，等待后台核对");
       state.driver.view = "orderDetail";
-      render();
-    });
+    }
   }
 
   /* ===================== Admin ===================== */
@@ -1245,9 +1275,6 @@
     });
   }
 
-  function val(id) {
-    return (document.getElementById(id)?.value || "").trim();
-  }
   function today() {
     return new Date().toISOString().slice(0, 10);
   }

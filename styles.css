@@ -365,15 +365,19 @@ button { cursor: pointer; }
 .toast {
   position: absolute;
   left: 50%;
-  bottom: 92px;
-  transform: translateX(-50%);
-  background: rgba(16,32,51,0.92);
+  top: 56%;
+  transform: translate(-50%, -50%);
+  background: rgba(16,32,51,0.94);
   color: #fff;
-  padding: 10px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  z-index: 20;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  z-index: 30;
   white-space: nowrap;
+  max-width: 86%;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+  pointer-events: none;
   animation: fadeUp 2.2s ease forwards;
 }
 .admin-toast {
@@ -389,10 +393,10 @@ button { cursor: pointer; }
   animation: fadeUp 2.2s ease forwards;
 }
 @keyframes fadeUp {
-  0% { opacity: 0; transform: translate(-50%, 8px); }
-  12% { opacity: 1; transform: translate(-50%, 0); }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
+  0% { opacity: 0; transform: translate(-50%, -40%); }
+  12% { opacity: 1; transform: translate(-50%, -50%); }
+  80% { opacity: 1; transform: translate(-50%, -50%); }
+  100% { opacity: 0; transform: translate(-50%, -50%); }
 }
 .admin-toast { animation-name: fadeUpFixed; }
 @keyframes fadeUpFixed {
