@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>诺途 nuo tour · 海外司导招募演示</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="stage">
+    <aside class="stage-meta">
+      <p class="brand">nuo tour · 诺途诺必应</p>
+      <h1>海外华语司导招募<br />H5 演示</h1>
+      <p class="lead">按客户确认需求 + 真实「用车确认单」模板还原：人工审核入驻、后台指定派单、自动生成确认单报价、履约确认、线下结款与水单上传。</p>
+      <ul class="feat-list">
+        <li>手机号登录 + 证件入驻（身份证 / 驾照 / 运营资格）</li>
+        <li>后台人工审核通过后方可接单</li>
+        <li>按包车规则自动生成「用车确认单」</li>
+        <li>指定派单（非抢单）→ 司导确认接单 / 完成</li>
+        <li>金额与结款状态 + 上传水单</li>
+      </ul>
+      <div class="mode-switch" id="modeSwitch">
+        <button type="button" class="mode-btn active" data-mode="driver">司导端 App</button>
+        <button type="button" class="mode-btn" data-mode="admin">管理后台</button>
+      </div>
+      <p class="hint">报价模板来自客户提供的用车确认单（含市区/长途包车规则、接送机说明、退改规则与收款账户）。演示数据保存在本机浏览器。</p>
+      <button type="button" class="ghost-btn" id="resetBtn">重置演示数据</button>
+    </aside>
+
+    <div class="stage-device" id="stageDevice"></div>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
